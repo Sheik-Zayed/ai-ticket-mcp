@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "ai-ticket-mcp": {
+      "command": "python",
+      "args": ["-m", "src.server.mcp_server"],
+      "cwd": "/absolute/path/to/ai-ticket-mcp",
+      "env": {
+        "DATABASE_PATH": "./data/tickets.db",
+        "LOG_LEVEL": "INFO"
+      }
+    }
+  }
+}

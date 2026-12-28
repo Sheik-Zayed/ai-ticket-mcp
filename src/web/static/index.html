@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Ticket Management MCP — Operations Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+    .container { max-width: 1280px; margin: 0 auto; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; gap: 12px;
+    }
+    h1 { font-size: 1.35rem; display: flex; align-items: center; gap: 10px; }
+    .pill {
+      font-size: 0.75rem; padding: 3px 10px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px; margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px;
+    }
+    .stat-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: .04em; }
+    .stat-value { font-size: 1.65rem; font-weight: 700; margin-top: 4px; color: var(--accent); }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    .tab-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px; margin-bottom: 16px;
+    }
+    .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    input, select, textarea {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 8px 10px; font-size: 0.9rem;
+    }
+    button.btn {
+      background: var(--accent); color: #0f172a; border: none; border-radius: 6px;
+      padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 0.85rem;
+    }
+    button.btn.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    button.btn.ok { background: var(--ok); color: #052e16; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+    tr.ticket-row:hover { background: var(--surface-2); cursor: pointer; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+    }
+    .b-open { background: rgba(56,189,248,.18); color: var(--accent); }
+    .b-in_progress { background: rgba(245,158,11,.18); color: var(--warn); }
+    .b-resolved, .b-closed { background: rgba(34,197,94,.18); color: var(--ok); }
+    .b-critical { background: rgba(239,68,68,.2); color: var(--danger); }
+    .b-high { background: rgba(245,158,11,.2); color: var(--warn); }
+    .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .dup-box {
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 0.85rem;
+    }
+    .chat-log {
+      height: 360px; overflow-y: auto; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px; margin-bottom: 10px;
+    }
+    .msg { margin-bottom: 10px; padding: 8px 12px; border-radius: 8px; white-space: pre-wrap; }
+    .msg.user { background: rgba(56,189,248,.15); border-left: 3px solid var(--accent); }
+    .msg.bot { background: var(--surface-2); border-left: 3px solid var(--accent-2); }
+    .muted { color: var(--muted); font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🎫 AI Ticket Management MCP <span class="pill">Hybrid Search • Auto-Triage • Streamable HTTP /mcp</span></h1>
+    <button class="btn secondary" onclick="refreshAll()">↻ Refresh</button>
+  </header>
+
+  <div class="stats-grid" id="stats-grid"></div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('tickets', this)">Tickets & Audit</button>
+    <button class="tab-btn" onclick="switchTab('create', this)">+ Create Ticket</button>
+    <button class="tab-btn" onclick="switchTab('kb', this)">Knowledge Base (Hybrid Search)</button>
+    <button class="tab-btn" onclick="switchTab('chat', this)">🤖 AI Assistant</button>
+  </div>
+
+  <!-- TICKETS PANEL -->
+  <div id="panel-tickets" class="panel active">
+    <div class="grid-2">
+      <div class="card">
+        <div class="filters">
+          <select id="f-status" onchange="loadTickets()">
+            <option value="">All Statuses</option>
+            <option value="open">Open</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="closed">Closed</option>
+          </select>
+          <select id="f-priority" onchange="loadTickets()">
+            <option value="">All Priorities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <select id="f-category" onchange="loadTickets()">
+            <option value="">All Categories</option>
+            <option value="bug">Bug</option>
+            <option value="feature">Feature</option>
+            <option value="question">Question</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Title</th><th>Status</th><th>Priority</th><th>Assignee</th></tr>
+          </thead>
+          <tbody id="tickets-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="card" id="ticket-detail">
+        <p class="muted">Select any ticket on the left to inspect comments, audit history, auto-triage, or promote to KB.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE TICKET PANEL -->
+  <div id="panel-create" class="panel">
+    <div class="card" style="max-width: 720px;">
+      <h2 style="margin-bottom: 12px; font-size: 1.1rem;">Create Support Ticket</h2>
+      <div style="display: grid; gap: 10px;">
+        <input id="c-title" placeholder="Issue summary (max 200 chars)" oninput="checkDuplicates()" />
+        <textarea id="c-desc" rows="4" placeholder="Detailed description..." oninput="checkDuplicates()"></textarea>
+        <div id="dup-warning"></div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <select id="c-priority">
+            <option value="medium">Priority: Medium</option>
+            <option value="low">Priority: Low</option>
+            <option value="high">Priority: High</option>
+            <option value="critical">Priority: Critical</option>
+          </select>
+          <select id="c-category">
+            <option value="bug">Category: Bug</option>
+            <option value="feature">Category: Feature</option>
+            <option value="question">Category: Question</option>
+            <option value="other">Category: Other</option>
+          </select>
+          <input id="c-by" placeholder="Created by (email/name)" value="dashboard-user@example.com" style="flex:1;" />
+        </div>
+        <div>
+          <button class="btn" onclick="submitTicket()">Create Ticket</button>
+          <span id="c-msg" class="muted" style="margin-left: 10px;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KNOWLEDGE BASE PANEL -->
+  <div id="panel-kb" class="panel">
+    <div class="card">
+      <div style="display: flex; gap: 10px; margin-bottom: 14px;">
+        <input id="kb-q" placeholder="Search KB using hybrid BM25 + semantic vectors (e.g. 'cannot sign in')" style="flex:1;"
+               onkeydown="if(event.key==='Enter') searchKB()" />
+        <button class="btn" onclick="searchKB()">Search KB</button>
+      </div>
+      <div id="kb-results"></div>
+    </div>
+  </div>
+
+  <!-- AI CHAT PANEL -->
+  <div id="panel-chat" class="panel">
+    <div class="card">
+      <div class="chat-log" id="chat-log">
+        <div class="msg bot">Hi! Ask me to search the KB, auto-triage tickets, check stats, find duplicates, or resolve issues.</div>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <input id="chat-input" placeholder="Ask the AI Ticket Assistant..." style="flex:1;"
+               onkeydown="if(event.key==='Enter') sendChat()" />
+        <button class="btn" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedTicketId = null;
+let dupTimer = null;
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'kb') searchKB();
+}
+
+async function loadStats() {
+  const s = await (await fetch('/api/stats')).json();
+  const cards = [
+    ['Total Tickets', s.total_tickets],
+    ['Open', s.by_status?.open || 0],
+    ['In Progress', s.by_status?.in_progress || 0],
+    ['Resolved', s.by_status?.resolved || 0],
+    ['Unassigned', s.unassigned_count],
+    ['Avg Resolve (h)', s.avg_resolution_hours ?? '—'],
+  ];
+  document.getElementById('stats-grid').innerHTML = cards.map(([l, v]) =>
+    `<div class="stat-card"><div class="stat-label">${l}</div><div class="stat-value">${v}</div></div>`
+  ).join('');
+}
+
+async function loadTickets() {
+  const params = new URLSearchParams();
+  for (const [id, key] of [['f-status','status'],['f-priority','priority'],['f-category','category']]) {
+    const val = document.getElementById(id).value;
+    if (val) params.set(key, val);
+  }
+  const data = await (await fetch('/api/tickets?' + params.toString())).json();
+  document.getElementById('tickets-tbody').innerHTML = (data.tickets || []).map(t => `
+    <tr class="ticket-row" onclick="openTicket('${t.id}')">
+      <td><code>${t.id}</code></td>
+      <td>${escapeHtml(t.title)}</td>
+      <td><span class="badge b-${t.status}">${t.status}</span></td>
+      <td><span class="badge b-${t.priority}">${t.priority}</span></td>
+      <td>${t.assigned_to ? escapeHtml(t.assigned_to) : '<span class="muted">unassigned</span>'}</td>
+    </tr>
+  `).join('');
+}
+
+async function openTicket(id) {
+  selectedTicketId = id;
+  const res = await fetch('/api/tickets/' + id);
+  const data = await res.json();
+  if (!res.ok || !data.ticket) {
+    document.getElementById('ticket-detail').innerHTML = `<p class="muted">${escapeHtml(data.error || 'Ticket not found')}</p>`;
+    return;
+  }
+  const t = data.ticket;
+  const commentsHtml = (t.comments || []).map(c =>
+    `<div style="padding:6px 0; border-bottom:1px solid var(--border);"><strong>${escapeHtml(c.author)}</strong> <span class="muted">${c.created_at}</span><div>${escapeHtml(c.content)}</div></div>`
+  ).join('') || '<p class="muted">No comments yet.</p>';
+  const historyHtml = (t.history || []).map(h =>
+    `<div class="muted">• <strong>${h.action}</strong> (${h.old_value ?? '—'} → ${h.new_value ?? '—'}) by ${escapeHtml(h.changed_by)}</div>`
+  ).join('') || '<p class="muted">No audit history logged yet.</p>';
+
+  document.getElementById('ticket-detail').innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:start; gap:8px;">
+      <div>
+        <div class="muted">${t.id} • ${t.category} • created by ${escapeHtml(t.created_by)}</div>
+        <h3 style="margin:4px 0 8px;">${escapeHtml(t.title)}</h3>
+      </div>
+      <span class="badge b-${t.status}">${t.status}</span>
+    </div>
+    <p style="margin-bottom:12px;">${escapeHtml(t.description)}</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+      <button class="btn" onclick="autoTriage('${t.id}')">✨ Auto-Triage</button>
+      <button class="btn ok" onclick="resolveTicket('${t.id}')">✓ Resolve</button>
+      <button class="btn secondary" onclick="promoteKB('${t.id}')">📚 Promote to KB</button>
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <input id="assign-input" placeholder="Team / owner..." value="${escapeHtml(t.assigned_to || '')}" style="flex:1;" />
+      <button class="btn secondary" onclick="assignTicket('${t.id}')">Assign</button>
+    </div>
+    <h4 style="margin-bottom:6px;">Comments (${(t.comments||[]).length})</h4>
+    <div style="margin-bottom:10px;">${commentsHtml}</div>
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <input id="cmt-input" placeholder="Add comment..." style="flex:1;" />
+      <button class="btn secondary" onclick="addComment('${t.id}')">Post</button>
+    </div>
+    <h4 style="margin-bottom:6px;">Audit History</h4>
+    <div>${historyHtml}</div>
+  `;
+}
+
+async function autoTriage(id) {
+  const res = await fetch(`/api/tickets/${id}/triage`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({apply: true}) });
+  if (!res.ok) { const d = await res.json(); alert(d.error || 'Auto-triage failed'); return; }
+  await refreshAll(); await openTicket(id);
+}
+async function resolveTicket(id) {
+  const res = await fetch(`/api/tickets/${id}/resolve`, { method: 'POST' });
+  if (!res.ok) { const d = await res.json(); alert(d.error || 'Resolve failed'); return; }
+  await refreshAll(); await openTicket(id);
+}
+async function promoteKB(id) {
+  const res = await (await fetch(`/api/tickets/${id}/promote-kb`, { method: 'POST' })).json();
+  alert(res.message || res.error || 'Promoted to KB');
+  await openTicket(id);
+}
+async function assignTicket(id) {
+  const val = document.getElementById('assign-input').value.trim();
+  if (!val) { alert('Please enter an assignee name or team.'); return; }
+  const res = await fetch(`/api/tickets/${id}/assign`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({assigned_to: val}) });
+  if (!res.ok) { const d = await res.json(); alert(d.error || 'Assign failed'); return; }
+  await refreshAll(); await openTicket(id);
+}
+async function addComment(id) {
+  const content = document.getElementById('cmt-input').value;
+  if (!content.trim()) return;
+  await fetch(`/api/tickets/${id}/comments`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({author: 'support-agent', content}) });
+  await openTicket(id);
+}
+
+function checkDuplicates() {
+  clearTimeout(dupTimer);
+  dupTimer = setTimeout(async () => {
+    const q = (document.getElementById('c-title').value + ' ' + document.getElementById('c-desc').value).trim();
+    const box = document.getElementById('dup-warning');
+    if (q.length < 6) { box.innerHTML = ''; return; }
+    const data = await (await fetch('/api/tickets/similar?q=' + encodeURIComponent(q))).json();
+    if (!data.similar_tickets?.length) { box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="dup-box"><strong>⚠️ Potential similar open tickets found:</strong>` +
+      data.similar_tickets.map(m => `<div>• <code>${m.id}</code> ${escapeHtml(m.title)} (similarity: ${(m.similarity_score*100).toFixed(0)}%)</div>`).join('') +
+      `</div>`;
+  }, 250);
+}
+
+async function submitTicket() {
+  const body = {
+    title: document.getElementById('c-title').value,
+    description: document.getElementById('c-desc').value,
+    priority: document.getElementById('c-priority').value,
+    category: document.getElementById('c-category').value,
+    created_by: document.getElementById('c-by').value,
+  };
+  const res = await fetch('/api/tickets', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const data = await res.json();
+  document.getElementById('c-msg').textContent = res.ok ? `Created ${data.ticket.id}` : (data.error || 'Error');
+  if (res.ok) {
+    document.getElementById('c-title').value = '';
+    document.getElementById('c-desc').value = '';
+    await refreshAll();
+  }
+}
+
+async function searchKB() {
+  const q = document.getElementById('kb-q').value.trim();
+  const data = await (await fetch('/api/kb/search?q=' + encodeURIComponent(q))).json();
+  const items = q ? (data.results || []) : (data.articles || []);
+  document.getElementById('kb-results').innerHTML = items.map(a => `
+    <div style="padding:10px 0; border-bottom:1px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; gap:8px;">
+        <strong>${a.id}: ${escapeHtml(a.title)}</strong>
+        ${a.relevance_score !== undefined ? `<span class="pill">Hybrid: ${a.relevance_score} | BM25: ${a.bm25_score} | Semantic: ${a.semantic_score}</span>` : `<span class="pill">${a.category}</span>`}
+      </div>
+      ${a.content ? `<p class="muted" style="margin-top:4px;">${escapeHtml(a.content)}</p>` : `<p class="muted">Tags: ${escapeHtml(a.tags || '')}</p>`}
+    </div>
+  `).join('') || '<p class="muted">No matching KB articles.</p>';
+}
+
+async function sendChat() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+  const log = document.getElementById('chat-log');
+  log.innerHTML += `<div class="msg user">${escapeHtml(msg)}</div>`;
+  log.scrollTop = log.scrollHeight;
+
+  const data = await (await fetch('/api/chat', {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({message: msg})
+  })).json();
+  const trace = (data.tool_calls || []).length ? `<div class="muted" style="margin-bottom:4px;">Tools: ${data.tool_calls.map(t=>t.name).join(' → ')}</div>` : '';
+  log.innerHTML += `<div class="msg bot">${trace}${escapeHtml(data.reply || data.error || '')}</div>`;
+  log.scrollTop = log.scrollHeight;
+  await refreshAll();
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function refreshAll() { await Promise.all([loadStats(), loadTickets()]); }
+refreshAll();
+</script>
+</body>
+</html>

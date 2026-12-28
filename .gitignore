@@ -1,0 +1,37 @@
+# Environments
+.env
+.venv/
+venv/
+env/
+ENV/
+
+# Python caching & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+.ruff_cache/
+
+# Database files
+# Ignore runtime SQLite database to avoid committing test data/state
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+data/*.db*
+
+# IDEs & Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Local MCP client config (may contain local paths/keys)
+claude_desktop_config.json
